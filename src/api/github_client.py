@@ -7,9 +7,20 @@ import time
 from typing import Dict, List, Optional, Any, Union
 from datetime import datetime, timezone
 import httpx
-from github import Github, GithubException
-from gql import gql, Client
-from gql.transport.httpx import HTTPXAsyncTransport
+try:
+    from github import Github, GithubException
+except ImportError:  # pragma: no cover - 用于离线演示环境
+    Github = None
+    GithubException = Exception
+
+try:
+    from gql import gql, Client
+    from gql.transport.httpx import HTTPXAsyncTransport
+except ImportError:  # pragma: no cover - 用于离线演示环境
+    gql = None
+    Client = None
+    HTTPXAsyncTransport = None
+
 import structlog
 from tenacity import retry, stop_after_attempt, wait_exponential
 from pyrate_limiter import Duration, Limiter, BucketFullException
@@ -21,13 +32,19 @@ class GitHubAPIClient:
     
     def __init__(self, access_token: str, app_id: Optional[str] = None, 
                  app_private_key: Optional[str] = None):
+        if Github is None or Client is None:
+            raise RuntimeError(
+                "GitHub client dependencies are not installed. Please install PyGithub and gql "
+                "or enable OFFLINE_MODE."
+            )
+
         self.access_token = access_token
         self.app_id = app_id
         self.app_private_key = app_private_key
-        
+
         # REST API客户端
         self.rest_client = Github(access_token)
-        
+
         # GraphQL客户端
         transport = HTTPXAsyncTransport(
             url="https://api.github.com/graphql",

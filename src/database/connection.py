@@ -25,13 +25,26 @@ class DatabaseManager:
         if self._initialized:
             return
         
+        engine_kwargs = {
+            "echo": settings.debug
+        }
+
+        if settings.database_url.startswith("sqlite"):
+            engine_kwargs.update({
+                "connect_args": {"check_same_thread": False},
+                "poolclass": NullPool
+            })
+        else:
+            engine_kwargs.update({
+                "pool_size": settings.database_pool_size,
+                "max_overflow": settings.database_max_overflow,
+                "pool_pre_ping": True
+            })
+
         # 创建数据库引擎
         self.engine = create_engine(
             settings.database_url,
-            pool_size=settings.database_pool_size,
-            max_overflow=settings.database_max_overflow,
-            pool_pre_ping=True,  # 检查连接健康
-            echo=settings.debug  # 调试模式下打印SQL
+            **engine_kwargs
         )
         
         # 创建会话工厂
