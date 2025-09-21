@@ -2,19 +2,35 @@
 日志配置
 """
 import sys
-import structlog
+import logging
+
+try:
+    import structlog
+except ImportError:  # pragma: no cover - 兼容未安装structlog的环境
+    structlog = None
+
 from ..config.settings import settings
 
 def setup_logging():
-    """配置结构化日志"""
-    
-    # 开发环境使用彩色输出
+    """配置日志系统，支持structlog和标准logging"""
+
+    logging.basicConfig(
+        format="%(message)s",
+        stream=sys.stdout,
+        level=getattr(logging, settings.log_level.upper()),
+    )
+
+    if structlog is None:
+        logging.getLogger(__name__).warning(
+            "structlog 未安装，使用标准 logging。安装 structlog 可获得结构化日志输出。"
+        )
+        return
+
     if settings.debug:
         renderer = structlog.dev.ConsoleRenderer()
     else:
-        # 生产环境使用JSON格式
         renderer = structlog.processors.JSONRenderer()
-    
+
     structlog.configure(
         processors=[
             structlog.stdlib.filter_by_level,
@@ -37,12 +53,4 @@ def setup_logging():
         context_class=dict,
         logger_factory=structlog.stdlib.LoggerFactory(),
         cache_logger_on_first_use=True,
-    )
-    
-    # 设置日志级别
-    import logging
-    logging.basicConfig(
-        format="%(message)s",
-        stream=sys.stdout,
-        level=getattr(logging, settings.log_level.upper()),
     )
